@@ -21,7 +21,7 @@
     </script>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans min-h-screen antialiased">
-    <!-- Toast -->
+    <!-- Toast (Always English) -->
     <div id="toast" class="fixed top-4 right-4 z-50 transform -translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
         <div class="bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-lg text-sm font-medium">
             <span id="toast-message">Notification</span>
@@ -54,7 +54,7 @@
                     <div id="status-indicator" class="mt-1 w-3.5 h-3.5 rounded-full bg-amber-500 ring-4 ring-amber-500/20 flex-shrink-0 animate-pulse"></div>
                     <div>
                         <h2 id="status-title" class="text-base font-semibold">Starting reader...</h2>
-                        <p id="status-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Document sync check kora hocche</p>
+                        <p id="status-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Checking document sync</p>
                     </div>
                 </div>
                 <button id="save-now-btn" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md shadow-blue-600/20 transition-all disabled:opacity-50">
@@ -64,19 +64,19 @@
 
             <div id="latest-location-box" class="hidden mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
                 <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Latitude</span>
+                    <span id="lbl-lat" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Latitude</span>
                     <span id="latest-lat" class="font-mono font-semibold">-</span>
                 </div>
                 <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Longitude</span>
+                    <span id="lbl-lng" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Longitude</span>
                     <span id="latest-lng" class="font-mono font-semibold">-</span>
                 </div>
                 <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Accuracy</span>
+                    <span id="lbl-acc" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Accuracy</span>
                     <span id="latest-acc" class="font-semibold">-</span>
                 </div>
                 <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Last Saved</span>
+                    <span id="lbl-time" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Last Saved</span>
                     <span id="latest-time" class="font-semibold">-</span>
                 </div>
             </div>
@@ -86,16 +86,16 @@
         <section>
             <div class="flex items-center justify-between mb-4">
                 <div class="flex items-center gap-2">
-                    <h2 class="text-lg font-bold">Saved History</h2>
+                    <h2 id="history-heading" class="text-lg font-bold">Saved History</h2>
                     <span id="history-count" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800">0</span>
                     <span id="queue-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200">0 queued</span>
                 </div>
-                <span class="text-xs text-slate-500 dark:text-slate-400">Append-only • Per-device room • IP + GPS</span>
+                <span id="history-meta" class="text-xs text-slate-500 dark:text-slate-400">Append-only • Per-device room • IP + GPS</span>
             </div>
 
             <div id="history-empty" class="hidden text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 px-4">
-                <h3 class="text-sm font-semibold mb-1">No locations saved yet</h3>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Location permission Allow korle ba auto-save hole ekhane dekhabe.</p>
+                <h3 id="empty-title" class="text-sm font-semibold mb-1">No locations saved yet</h3>
+                <p id="empty-subtitle" class="text-xs text-slate-500 dark:text-slate-400">They will appear here when location is allowed or auto-saved.</p>
             </div>
 
             <div id="history-list" class="space-y-3"></div>
@@ -116,6 +116,127 @@
             appId: "1:400482880624:web:29282c21d093becb06f8b5",
             measurementId: "G-X2KC7ESLMH"
         };
+
+        const I18N = {
+            en: {
+                locale: undefined,
+                copyLink: "Copy Sync Link",
+                saveNow: "Save Current Location Now",
+                lat: "Latitude",
+                lng: "Longitude",
+                acc: "Accuracy",
+                lastSaved: "Last Saved",
+                historyHeading: "Saved History",
+                historyMeta: "Append-only • Per-device room • IP + GPS",
+                emptyTitle: "No locations saved yet",
+                emptySubtitle: "They will appear here when location is allowed or auto-saved.",
+                openMaps: "Open in Google Maps",
+                deviceLabelPrefix: "Device",
+                approxPrefix: "Approx",
+                defaultSource: "Saved",
+                autoIpSource: "Auto (IP Approx)",
+                manualIpSource: "Manual (IP Approx)",
+                autoGpsSource: "Auto (GPS)",
+                manualGpsSource: "Manual (GPS)",
+                queuedBadge: (n) => `${n} queued`,
+                syncHashing: (id) => `Isolated room (${id}) • hashing...`,
+                syncOn: (hash) => `Cloud Sync ON • room #${hash}`,
+                syncErrRules: (hash) => `Sync error (check rules) • #${hash}`,
+                syncInitFail: (id) => `Sync init failed • ${id}`,
+                unknownOs: "Unknown OS",
+                unknownBrowser: "Browser",
+                initTitle: "Starting reader...",
+                initSub: "Checking document sync",
+                ipCheckTitle: "Checking IP location...",
+                ipCheckSub: "Fetching approximate IP location...",
+                gpsCheckTitle: "Getting GPS location...",
+                gpsCheckSub: "Fetching GPS coordinates...",
+                savedIpTitle: "Approx IP location saved & synced",
+                savedGpsTitle: "Location saved & synced",
+                queuedTitle: "Queued offline (will sync)",
+                gpsDeniedNoIpTitle: "GPS permission denied",
+                gpsDeniedNoIpSub: "IP location unavailable; try manual save.",
+                gpsDeniedIpSavedTitle: "IP saved (GPS denied)",
+                gpsDeniedIpSavedSub: "Will not pop up on auto-load; click save to retry.",
+                unavailTitle: "Location unavailable",
+                unavailSub: "Could not get IP or GPS location.",
+                gpsSkippedTitle: "IP saved (GPS skipped)",
+                gpsSkippedSub: "GPS denied; click save to retry.",
+                cooldownTitle: "Ready (Cooldown active)",
+                cooldownSub: "Less than 5 minutes since last auto-save."
+            },
+            es: {
+                locale: "es-ES",
+                copyLink: "Copiar enlace de sincronización",
+                saveNow: "Guardar ubicación actual",
+                lat: "Latitud",
+                lng: "Longitud",
+                acc: "Precisión",
+                lastSaved: "Último guardado",
+                historyHeading: "Historial guardado",
+                historyMeta: "Solo añadir • Sala por dispositivo • IP + GPS",
+                emptyTitle: "Aún no hay ubicaciones guardadas",
+                emptySubtitle: "Aparecerán aquí al permitir la ubicación o con el guardado automático.",
+                openMaps: "Abrir en Google Maps",
+                deviceLabelPrefix: "Dispositivo",
+                approxPrefix: "Aprox.",
+                defaultSource: "Guardado",
+                autoIpSource: "Auto (IP Aprox.)",
+                manualIpSource: "Manual (IP Aprox.)",
+                autoGpsSource: "Auto (GPS)",
+                manualGpsSource: "Manual (GPS)",
+                queuedBadge: (n) => `${n} en cola`,
+                syncHashing: (id) => `Sala aislada (${id}) • calculando hash...`,
+                syncOn: (hash) => `Sincronización activa • sala #${hash}`,
+                syncErrRules: (hash) => `Error de sincronización (revisa las reglas) • #${hash}`,
+                syncInitFail: (id) => `Error al iniciar sincronización • ${id}`,
+                unknownOs: "SO desconocido",
+                unknownBrowser: "Navegador",
+                initTitle: "Iniciando lector...",
+                initSub: "Comprobando sincronización del documento",
+                ipCheckTitle: "Comprobando ubicación IP...",
+                ipCheckSub: "Obteniendo ubicación aproximada por IP...",
+                gpsCheckTitle: "Obteniendo ubicación GPS...",
+                gpsCheckSub: "Consultando coordenadas GPS...",
+                savedIpTitle: "Ubicación IP aproximada guardada y sincronizada",
+                savedGpsTitle: "Ubicación guardada y sincronizada",
+                queuedTitle: "En cola sin conexión (se sincronizará)",
+                gpsDeniedNoIpTitle: "Permiso de GPS denegado",
+                gpsDeniedNoIpSub: "No se pudo obtener la ubicación IP; inténtalo de nuevo.",
+                gpsDeniedIpSavedTitle: "IP guardada (GPS denegado)",
+                gpsDeniedIpSavedSub: "No volverá a mostrarse en carga automática; pulsa guardar para reintentar.",
+                unavailTitle: "Ubicación no disponible",
+                unavailSub: "No se pudo obtener ubicación IP ni GPS.",
+                gpsSkippedTitle: "IP guardada (GPS omitido)",
+                gpsSkippedSub: "GPS denegado; pulsa guardar ubicación para reintentar.",
+                cooldownTitle: "Listo (enfriamiento activo)",
+                cooldownSub: "No han pasado 5 minutos desde el último guardado automático."
+            }
+        };
+
+        function resolveLangFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            const raw = (params.get("lang") || "").toLowerCase().trim();
+            if (raw === "es" || raw.startsWith("es-")) return "es";
+            return "en";
+        }
+
+        const lang = resolveLangFromUrl();
+        const T = I18N[lang];
+        document.documentElement.lang = lang;
+
+        function applyStaticTranslations() {
+            document.getElementById("copy-link-btn").textContent = T.copyLink;
+            document.getElementById("save-now-btn").textContent = T.saveNow;
+            document.getElementById("lbl-lat").textContent = T.lat;
+            document.getElementById("lbl-lng").textContent = T.lng;
+            document.getElementById("lbl-acc").textContent = T.acc;
+            document.getElementById("lbl-time").textContent = T.lastSaved;
+            document.getElementById("history-heading").textContent = T.historyHeading;
+            document.getElementById("history-meta").textContent = T.historyMeta;
+            document.getElementById("empty-title").textContent = T.emptyTitle;
+            document.getElementById("empty-subtitle").textContent = T.emptySubtitle;
+        }
 
         async function sha256Hex(text) {
             const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -149,14 +270,14 @@
             }
 
             const ua = navigator.userAgent || "";
-            let os = "Unknown OS";
+            let os = T.unknownOs;
             if (/android/i.test(ua)) os = "Android";
             else if (/iphone|ipad|ipod/i.test(ua)) os = "iOS";
             else if (/windows/i.test(ua)) os = "Windows";
             else if (/macintosh|mac os x/i.test(ua)) os = "macOS";
             else if (/linux/i.test(ua)) os = "Linux";
 
-            let browser = "Browser";
+            let browser = T.unknownBrowser;
             if (/edg\//i.test(ua)) browser = "Edge";
             else if (/opr\//i.test(ua) || /opera/i.test(ua)) browser = "Opera";
             else if (/chrome|crios/i.test(ua)) browser = "Chrome";
@@ -170,9 +291,11 @@
             };
         }
 
+        applyStaticTranslations();
+
         const syncKey = getOrCreateDeviceKey();
         const deviceInfo = getDeviceInfo();
-        const AUTO_INTERVAL_MS = 30 * 60 * 1000;
+        const AUTO_INTERVAL_MS = 5 * 60 * 1000;
 
         let LOCAL_KEY = `personal_location_tracker_v4_${syncKey}`;
         let QUEUE_KEY = `tracker_v4_queue_${syncKey}`;
@@ -199,7 +322,7 @@
         let listRef = null;
         let roomHashShort = "checking";
         let flushingQueue = false;
-        syncBadge.textContent = `Isolated room (${deviceInfo.deviceId}) • hashing...`;
+        syncBadge.textContent = T.syncHashing(deviceInfo.deviceId);
 
         function loadJson(key, fallback) {
             try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
@@ -211,7 +334,7 @@
         function updateQueueBadge() {
             const q = loadJson(QUEUE_KEY, []);
             if (q.length > 0) {
-                queueBadge.textContent = `${q.length} queued`;
+                queueBadge.textContent = T.queuedBadge(q.length);
                 queueBadge.classList.remove("hidden");
             } else {
                 queueBadge.classList.add("hidden");
@@ -236,13 +359,13 @@
             else statusIndicator.classList.add("bg-red-500", "ring-red-500/20");
         }
         function formatDateTime(iso) {
-            return new Date(iso).toLocaleString(undefined, {
+            return new Date(iso).toLocaleString(T.locale, {
                 year: "numeric", month: "short", day: "numeric",
                 hour: "2-digit", minute: "2-digit", second: "2-digit"
             });
         }
         function formatShortTime(iso) {
-            return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+            return new Date(iso).toLocaleTimeString(T.locale, { hour: "2-digit", minute: "2-digit" });
         }
         function escapeHtml(str = "") {
             return String(str).replace(/[&<>"']/g, (m) => ({
@@ -270,8 +393,8 @@
             historyList.innerHTML = items.map((item) => {
                 const place = [item.city, item.country].filter(Boolean).join(", ");
                 const metaLine = [
-                    item.deviceLabel ? `Device: ${escapeHtml(item.deviceLabel)}` : "",
-                    place ? `Approx: ${escapeHtml(place)}` : "",
+                    item.deviceLabel ? `${T.deviceLabelPrefix}: ${escapeHtml(item.deviceLabel)}` : "",
+                    place ? `${T.approxPrefix}: ${escapeHtml(place)}` : "",
                     item.ip ? `IP: ${escapeHtml(item.ip)}` : ""
                 ].filter(Boolean).join(" • ");
 
@@ -281,7 +404,7 @@
                         <div class="space-y-1">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="text-sm font-bold">${formatDateTime(item.timestamp)}</span>
-                                <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${item.isApprox ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" : "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"}">${escapeHtml(item.source || "Saved")}</span>
+                                <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${item.isApprox ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" : "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"}">${escapeHtml(item.source || T.defaultSource)}</span>
                             </div>
                             <div class="flex flex-wrap items-center gap-x-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
                                 <span>Lat: <strong>${escapeHtml(item.latitude)}</strong></span>
@@ -292,7 +415,7 @@
                         </div>
                         <a href="https://www.google.com/maps?q=${encodeURIComponent(item.latitude)},${encodeURIComponent(item.longitude)}" target="_blank" rel="noopener noreferrer"
                            class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/40 text-xs font-semibold text-center">
-                            Open in Google Maps
+                            ${T.openMaps}
                         </a>
                     </div>
                 </div>`;
@@ -327,7 +450,7 @@
 
             const localItems = loadJson(LOCAL_KEY, []).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
             renderHistory(localItems);
-            syncBadge.textContent = `Cloud Sync ON • room #${roomHashShort}`;
+            syncBadge.textContent = T.syncOn(roomHashShort);
 
             try {
                 const app = initializeApp(firebaseConfig);
@@ -342,16 +465,16 @@
                     renderHistory(items);
                     flushOfflineQueue();
                 }, () => {
-                    syncBadge.textContent = `Sync error (Rules check koro) • #${roomHashShort}`;
+                    syncBadge.textContent = T.syncErrRules(roomHashShort);
                 });
             } catch {
-                syncBadge.textContent = `Sync init failed • ${deviceInfo.deviceId}`;
+                syncBadge.textContent = T.syncInitFail(deviceInfo.deviceId);
             }
         }
 
         copyLinkBtn.addEventListener("click", async () => {
             try { await navigator.clipboard.writeText(window.location.href); showToast("Device sync link copied!"); }
-            catch { showToast("Manual copy korun: " + window.location.href); }
+            catch { showToast("Copy manually: " + window.location.href); }
         });
 
         async function persistEntry(entry) {
@@ -364,9 +487,9 @@
             try {
                 if (db && listRef) {
                     await push(listRef, fullEntry);
-                    const label = fullEntry.isApprox ? "Approx IP location saved & synced!" : "Location saved & synced!";
+                    const label = fullEntry.isApprox ? T.savedIpTitle : T.savedGpsTitle;
                     setStatus("saved", label, `${fullEntry.isApprox ? "~" : "±"}${fullEntry.accuracy}m • ${formatShortTime(fullEntry.timestamp)}`);
-                    showToast("Cloud-e save & sync hoyeche!");
+                    showToast("Location saved & synced to cloud!");
                     return;
                 }
                 throw new Error("DB not ready");
@@ -377,8 +500,8 @@
                 const updated = [fullEntry, ...loadJson(LOCAL_KEY, [])];
                 saveJson(LOCAL_KEY, updated);
                 renderHistory(updated);
-                setStatus("saved", "Queued offline (will sync)", `${fullEntry.isApprox ? "~" : "±"}${fullEntry.accuracy}m • ${formatShortTime(fullEntry.timestamp)}`);
-                showToast("Offline queue-te save hoyeche!");
+                setStatus("saved", T.queuedTitle, `${fullEntry.isApprox ? "~" : "±"}${fullEntry.accuracy}m • ${formatShortTime(fullEntry.timestamp)}`);
+                showToast("Saved to offline queue!");
             }
         }
 
@@ -447,7 +570,7 @@
                     longitude: info.longitude,
                     accuracy: info.accuracy,
                     timestamp: new Date().toISOString(),
-                    source: isAuto ? "Auto (IP Approx)" : "Manual (IP Approx)",
+                    source: isAuto ? T.autoIpSource : T.manualIpSource,
                     isApprox: true,
                     city: info.city,
                     country: info.country,
@@ -468,7 +591,7 @@
                             longitude: Number(pos.coords.longitude.toFixed(6)),
                             accuracy: Math.round(pos.coords.accuracy),
                             timestamp: new Date().toISOString(),
-                            source: isAuto ? "Auto (GPS)" : "Manual (GPS)",
+                            source: isAuto ? T.autoGpsSource : T.manualGpsSource,
                             isApprox: false
                         },
                         denied: false
@@ -484,15 +607,13 @@
 
         async function captureLocation(isAuto = false, forceGpsPrompt = false) {
             saveNowBtn.disabled = true;
-            setStatus("tracking", "Checking IP location...", "IP approx location fetch kora hocche...");
+            setStatus("tracking", T.ipCheckTitle, T.ipCheckSub);
 
-            // 1) Auto/Manual sob khetrei IP location age save
             const ipEntry = await fetchIpLocation(isAuto);
             if (ipEntry) {
                 await persistEntry(ipEntry);
             }
 
-            // 2) GPS permission check
             let permState = "prompt";
             if (navigator.permissions?.query) {
                 try {
@@ -505,14 +626,12 @@
 
             const deniedFlag = localStorage.getItem(GPS_DENIED_KEY) === "1";
 
-            // Auto-load: deny korle r pop dibe na; na hole granted/prompt-e GPS try korbe
-            // Manual click: forceGpsPrompt true hole flag ignore kore abar permission/GPS try korbe
             const shouldTryGps = forceGpsPrompt
                 ? true
                 : (permState !== "denied" && !deniedFlag);
 
             if (shouldTryGps) {
-                setStatus("tracking", "Getting GPS location...", "GPS coordinates fetch kora hocche...");
+                setStatus("tracking", T.gpsCheckTitle, T.gpsCheckSub);
                 const gpsResult = await captureGpsOnce(isAuto);
                 if (gpsResult.entry) {
                     localStorage.removeItem(GPS_DENIED_KEY);
@@ -520,17 +639,17 @@
                 } else if (gpsResult.denied) {
                     localStorage.setItem(GPS_DENIED_KEY, "1");
                     if (!ipEntry) {
-                        setStatus("error", "GPS permission denied", "IP location pawa jayni; manual save try korun.");
+                        setStatus("error", T.gpsDeniedNoIpTitle, T.gpsDeniedNoIpSub);
                     } else {
-                        setStatus("saved", "IP saved (GPS denied)", "Auto-load-e r GPS popup dibe na; manual click-e abar try hobe.");
+                        setStatus("saved", T.gpsDeniedIpSavedTitle, T.gpsDeniedIpSavedSub);
                     }
                 } else if (!ipEntry) {
-                    setStatus("error", "Location unavailable", "IP ba GPS location konotai pawa jayni.");
+                    setStatus("error", T.unavailTitle, T.unavailSub);
                 }
             } else if (!ipEntry) {
-                setStatus("error", "Location unavailable", "IP location pawa jayni; manual save try korun.");
+                setStatus("error", T.unavailTitle, T.unavailSub);
             } else if (isAuto) {
-                setStatus("saved", "IP saved (GPS skipped)", "GPS denied ache; manual save click korle abar try hobe.");
+                setStatus("saved", T.gpsSkippedTitle, T.gpsSkippedSub);
             }
 
             saveNowBtn.disabled = false;
@@ -539,7 +658,7 @@
         async function maybeAutoCapture() {
             const lastRun = Number(localStorage.getItem(LAST_AUTO_KEY) || 0);
             if (Date.now() - lastRun < AUTO_INTERVAL_MS) {
-                setStatus("saved", "Ready (Cooldown active)", "Last auto-save-er 30 min hoyni. Manual save korte parben.");
+                setStatus("saved", T.cooldownTitle, T.cooldownSub);
                 return;
             }
             localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
@@ -554,6 +673,7 @@
         window.addEventListener("online", () => flushOfflineQueue());
 
         window.addEventListener("DOMContentLoaded", async () => {
+            setStatus("tracking", T.initTitle, T.initSub);
             await initSync();
             await maybeAutoCapture();
         });
