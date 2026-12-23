@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Personal Location Tracker</title>
+    <title>Personal Location Tracker (Synced)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
@@ -12,44 +12,6 @@
             theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
         }
     </script>
-<style>
-/* Styles for the starter page. They only apply to its own classes. */
-.hello-page {
-  margin: 0;
-  min-height: 100vh;
-  display: grid;
-  place-items: center;
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  background: #f5f2ed;
-  color: #1b1817;
-}
-
-.hello-card {
-  max-width: 28rem;
-  margin: 1.5rem;
-  padding: 2rem;
-  border-radius: 16px;
-  background: #fff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.08);
-}
-
-.hello-card h1 {
-  margin-top: 0;
-  color: #c2560c;
-}
-
-.hello-card button {
-  padding: 0.6rem 1.2rem;
-  border: 0;
-  border-radius: 8px;
-  background: #fe9615;
-  color: #1b1817;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-</style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans min-h-screen antialiased">
     <!-- Toast -->
@@ -71,11 +33,11 @@
                 </div>
                 <div>
                     <h1 class="text-xl sm:text-2xl font-bold tracking-tight">My Location Tracker</h1>
-                    <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Link khullei automatic location save hobe</p>
+                    <p id="sync-badge" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Sync room: checking...</p>
                 </div>
             </div>
             <button id="copy-link-btn" class="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm">
-                Copy Tracker Link
+                Copy Sync Link
             </button>
         </header>
 
@@ -135,201 +97,232 @@
         </section>
     </div>
 
-    <script>
-        const STORAGE_KEY = 'personal_location_tracker_history';
-        const statusIndicator = document.getElementById('status-indicator');
-        const statusTitle = document.getElementById('status-title');
-        const statusSubtitle = document.getElementById('status-subtitle');
-        const saveNowBtn = document.getElementById('save-now-btn');
-        const copyLinkBtn = document.getElementById('copy-link-btn');
-        const clearAllBtn = document.getElementById('clear-all-btn');
-        const latestBox = document.getElementById('latest-location-box');
-        const latestLat = document.getElementById('latest-lat');
-        const latestLng = document.getElementById('latest-lng');
-        const latestAcc = document.getElementById('latest-acc');
-        const latestTime = document.getElementById('latest-time');
-        const historyList = document.getElementById('history-list');
-        const historyCount = document.getElementById('history-count');
-        const historyEmpty = document.getElementById('history-empty');
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getDatabase, ref, push, onValue, remove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
 
-        function loadHistory() {
-            try {
-                return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
-            } catch {
-                return [];
-            }
+        const firebaseConfig = {
+            apiKey: "AIzaSyCR15MVypKj_S9wYmbn2eleAHuX2v93Y8k",
+            authDomain: "personal-tracker-1bb4c.firebaseapp.com",
+            databaseURL: "https://personal-tracker-1bb4c-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "personal-tracker-1bb4c",
+            storageBucket: "personal-tracker-1bb4c.firebasestorage.app",
+            messagingSenderId: "400482880624",
+            appId: "1:400482880624:web:29282c21d093becb06f8b5",
+            measurementId: "G-X2KC7ESLMH"
+        };
+
+        const params = new URLSearchParams(window.location.search);
+        let syncKey = (params.get("key") || "").replace(/[^a-zA-Z0-9_-]/g, "");
+        if (!syncKey) {
+            syncKey = localStorage.getItem("tracker_sync_key") || "default-room";
+            const nextUrl = new URL(window.location.href);
+            nextUrl.searchParams.set("key", syncKey);
+            window.history.replaceState({}, "", nextUrl.toString());
         }
+        localStorage.setItem("tracker_sync_key", syncKey);
 
-        function saveHistory(data) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+        const LOCAL_KEY = `personal_location_tracker_${syncKey}`;
+        const statusIndicator = document.getElementById("status-indicator");
+        const statusTitle = document.getElementById("status-title");
+        const statusSubtitle = document.getElementById("status-subtitle");
+        const syncBadge = document.getElementById("sync-badge");
+        const saveNowBtn = document.getElementById("save-now-btn");
+        const copyLinkBtn = document.getElementById("copy-link-btn");
+        const clearAllBtn = document.getElementById("clear-all-btn");
+        const latestBox = document.getElementById("latest-location-box");
+        const latestLat = document.getElementById("latest-lat");
+        const latestLng = document.getElementById("latest-lng");
+        const latestAcc = document.getElementById("latest-acc");
+        const latestTime = document.getElementById("latest-time");
+        const historyList = document.getElementById("history-list");
+        const historyCount = document.getElementById("history-count");
+        const historyEmpty = document.getElementById("history-empty");
+
+        let db = null;
+        let listRef = null;
+        syncBadge.textContent = `Cloud Sync ON • room: ${syncKey}`;
+
+        function loadLocalHistory() {
+            try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; }
+            catch { return []; }
         }
-
+        function saveLocalHistory(items) {
+            localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
+        }
         function showToast(msg) {
-            const toast = document.getElementById('toast');
-            document.getElementById('toast-message').textContent = msg;
-            toast.classList.remove('-translate-y-20', 'opacity-0');
-            toast.classList.add('translate-y-0', 'opacity-100');
+            const toast = document.getElementById("toast");
+            document.getElementById("toast-message").textContent = msg;
+            toast.classList.remove("-translate-y-20", "opacity-0");
+            toast.classList.add("translate-y-0", "opacity-100");
             setTimeout(() => {
-                toast.classList.add('-translate-y-20', 'opacity-0');
-                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add("-translate-y-20", "opacity-0");
+                toast.classList.remove("translate-y-0", "opacity-100");
             }, 3000);
         }
-
         function setStatus(state, title, subtitle) {
             statusTitle.textContent = title;
             statusSubtitle.textContent = subtitle;
-            statusIndicator.className = 'mt-1 w-3.5 h-3.5 rounded-full flex-shrink-0 ring-4';
-            if (state === 'tracking') statusIndicator.classList.add('bg-amber-500', 'ring-amber-500/20', 'animate-pulse');
-            else if (state === 'saved') statusIndicator.classList.add('bg-emerald-500', 'ring-emerald-500/20');
-            else statusIndicator.classList.add('bg-red-500', 'ring-red-500/20');
+            statusIndicator.className = "mt-1 w-3.5 h-3.5 rounded-full flex-shrink-0 ring-4";
+            if (state === "tracking") statusIndicator.classList.add("bg-amber-500", "ring-amber-500/20", "animate-pulse");
+            else if (state === "saved") statusIndicator.classList.add("bg-emerald-500", "ring-emerald-500/20");
+            else statusIndicator.classList.add("bg-red-500", "ring-red-500/20");
         }
-
         function formatDateTime(iso) {
             return new Date(iso).toLocaleString(undefined, {
-                year: 'numeric', month: 'short', day: 'numeric',
-                hour: '2-digit', minute: '2-digit', second: '2-digit'
+                year: "numeric", month: "short", day: "numeric",
+                hour: "2-digit", minute: "2-digit", second: "2-digit"
             });
         }
-
         function formatShortTime(iso) {
-            return new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+            return new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+        }
+        function escapeAttr(val) {
+            return String(val).replace(/[^a-zA-Z0-9_-]/g, "");
         }
 
-        function renderHistory() {
-            const items = loadHistory();
+        function renderHistory(items) {
             historyCount.textContent = items.length;
-
             if (items.length === 0) {
-                historyEmpty.classList.remove('hidden');
-                clearAllBtn.classList.add('hidden');
-                latestBox.classList.add('hidden');
-                historyList.innerHTML = '';
+                historyEmpty.classList.remove("hidden");
+                clearAllBtn.classList.add("hidden");
+                latestBox.classList.add("hidden");
+                historyList.innerHTML = "";
                 return;
             }
-
-            historyEmpty.classList.add('hidden');
-            clearAllBtn.classList.remove('hidden');
-
+            historyEmpty.classList.add("hidden");
+            clearAllBtn.classList.remove("hidden");
             const latest = items[0];
-            latestBox.classList.remove('hidden');
+            latestBox.classList.remove("hidden");
             latestLat.textContent = latest.latitude;
             latestLng.textContent = latest.longitude;
             latestAcc.textContent = `±${latest.accuracy}m`;
             latestTime.textContent = formatShortTime(latest.timestamp);
 
-            historyList.innerHTML = items.map(item => `
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-sm font-bold">${formatDateTime(item.timestamp)}</span>
-                                <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">${item.source}</span>
+            historyList.innerHTML = items.map((item, idx) => {
+                const safeId = escapeAttr(item.id || String(idx));
+                return `
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                            <div class="space-y-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-sm font-bold">${formatDateTime(item.timestamp)}</span>
+                                    <span class="px-2 py-0.5 rounded-md text-[11px] font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400">${item.source || "Saved"}</span>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-x-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
+                                    <span>Lat: <strong>${item.latitude}</strong></span>
+                                    <span>Lng: <strong>${item.longitude}</strong></span>
+                                    <span class="font-sans">±${item.accuracy}m</span>
+                                </div>
                             </div>
-                            <div class="flex flex-wrap items-center gap-x-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
-                                <span>Lat: <strong>${item.latitude}</strong></span>
-                                <span>Lng: <strong>${item.longitude}</strong></span>
-                                <span class="font-sans">±${item.accuracy}m</span>
+                            <div class="flex items-center gap-2">
+                                <a href="https://www.google.com/maps?q=${item.latitude},${item.longitude}" target="_blank" rel="noopener noreferrer"
+                                   class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/40 text-xs font-semibold">
+                                    Open in Google Maps
+                                </a>
+                                <button data-delete-id="${safeId}" class="delete-btn p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20" title="Delete">✕</button>
                             </div>
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <a href="https://www.google.com/maps?q=${item.latitude},${item.longitude}" target="_blank" rel="noopener noreferrer"
-                               class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/40 text-xs font-semibold">
-                                Open in Google Maps
-                            </a>
-                            <button onclick="deleteEntry('${item.id}')" class="p-2 rounded-xl text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20" title="Delete">
-                                ✕
-                            </button>
                         </div>
                     </div>
-                </div>
-            `).join('');
+                `;
+            }).join("");
+
+            document.querySelectorAll(".delete-btn").forEach((btn) => {
+                btn.addEventListener("click", async () => {
+                    const id = btn.getAttribute("data-delete-id");
+                    if (!confirm("Ei saved location ta delete korben?")) return;
+                    if (db && listRef) await remove(ref(db, `trackers/${syncKey}/locations/${id}`));
+                    else {
+                        const updated = loadLocalHistory().filter((i) => i.id !== id);
+                        saveLocalHistory(updated);
+                        renderHistory(updated);
+                    }
+                    showToast("Entry deleted.");
+                });
+            });
         }
 
-        window.deleteEntry = function(id) {
-            if (!confirm('Ei saved location ta delete korben?')) return;
-            const updated = loadHistory().filter(i => i.id !== id);
-            saveHistory(updated);
-            renderHistory();
-            showToast('Entry deleted.');
-        };
+        function initSync() {
+            const localItems = loadLocalHistory().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            renderHistory(localItems);
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getDatabase(app);
+                listRef = ref(db, `trackers/${syncKey}/locations`);
+                onValue(listRef, (snapshot) => {
+                    const raw = snapshot.val() || {};
+                    const items = Object.entries(raw)
+                        .map(([id, val]) => ({ id, ...val }))
+                        .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+                    saveLocalHistory(items);
+                    renderHistory(items);
+                }, () => {
+                    syncBadge.textContent = `Sync error (Rules check koro) • room: ${syncKey}`;
+                });
+            } catch {
+                syncBadge.textContent = `Sync init failed • room: ${syncKey}`;
+            }
+        }
 
-        clearAllBtn.addEventListener('click', () => {
-            if (!confirm('Shob saved location history delete korben?')) return;
-            saveHistory([]);
-            renderHistory();
-            showToast('All history cleared.');
+        clearAllBtn.addEventListener("click", async () => {
+            if (!confirm("Shob saved location history delete korben?")) return;
+            if (db && listRef) await remove(listRef);
+            saveLocalHistory([]);
+            renderHistory([]);
+            showToast("All history cleared.");
         });
 
-        copyLinkBtn.addEventListener('click', async () => {
-            try {
-                await navigator.clipboard.writeText(window.location.href);
-                showToast('Tracker link copied!');
-            } catch {
-                showToast('Manual copy korun: ' + window.location.href);
-            }
+        copyLinkBtn.addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(window.location.href); showToast("Sync link copied!"); }
+            catch { showToast("Manual copy korun: " + window.location.href); }
         });
 
         function captureLocation(isAuto = false) {
             if (!navigator.geolocation) {
-                setStatus('error', 'Geolocation not supported', 'Apnar browser location support kore na.');
+                setStatus("error", "Geolocation not supported", "Apnar browser location support kore na.");
                 return;
             }
-            setStatus('tracking', 'Getting your location...', 'GPS coordinates fetch kora hocche...');
+            setStatus("tracking", "Getting your location...", "GPS coordinates fetch kora hocche...");
             saveNowBtn.disabled = true;
 
-            navigator.geolocation.getCurrentPosition(
-                (pos) => {
-                    const entry = {
-                        id: Date.now().toString(),
-                        latitude: Number(pos.coords.latitude.toFixed(6)),
-                        longitude: Number(pos.coords.longitude.toFixed(6)),
-                        accuracy: Math.round(pos.coords.accuracy),
-                        timestamp: new Date().toISOString(),
-                        source: isAuto ? 'Auto (Link Open)' : 'Manual Save'
-                    };
-                    const history = loadHistory();
-                    history.unshift(entry);
-                    saveHistory(history);
-                    renderHistory();
-                    setStatus('saved', 'Location saved!', `Accuracy ±${entry.accuracy}m • ${formatShortTime(entry.timestamp)}`);
-                    showToast('Location save hoyeche!');
-                    saveNowBtn.disabled = false;
-                },
-                (err) => {
-                    saveNowBtn.disabled = false;
-                    if (err.code === err.PERMISSION_DENIED) {
-                        setStatus('error', 'Permission denied', 'URL bar-er lock/tune icon theke Location Allow korun.');
-                    } else if (err.code === err.POSITION_UNAVAILABLE) {
-                        setStatus('error', 'Location unavailable', 'GPS ba internet check kore abar try korun.');
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const entry = {
+                    id: Date.now().toString(),
+                    latitude: Number(pos.coords.latitude.toFixed(6)),
+                    longitude: Number(pos.coords.longitude.toFixed(6)),
+                    accuracy: Math.round(pos.coords.accuracy),
+                    timestamp: new Date().toISOString(),
+                    source: isAuto ? "Auto (Link Open)" : "Manual Save"
+                };
+                try {
+                    if (db && listRef) {
+                        await push(listRef, entry);
+                        setStatus("saved", "Location saved & synced!", `Accuracy ±${entry.accuracy}m • ${formatShortTime(entry.timestamp)}`);
+                        showToast("Cloud-e save & sync hoyeche!");
                     } else {
-                        setStatus('error', 'Location timeout', 'Location pete somoy lagche, abar try korun.');
+                        const updated = [entry, ...loadLocalHistory()];
+                        saveLocalHistory(updated);
+                        renderHistory(updated);
+                        setStatus("saved", "Location saved locally!", `Accuracy ±${entry.accuracy}m • ${formatShortTime(entry.timestamp)}`);
                     }
-                },
-                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
-            );
+                } catch {
+                    const updated = [entry, ...loadLocalHistory()];
+                    saveLocalHistory(updated);
+                    renderHistory(updated);
+                    setStatus("saved", "Saved offline (sync pending)", `Accuracy ±${entry.accuracy}m • ${formatShortTime(entry.timestamp)}`);
+                } finally {
+                    saveNowBtn.disabled = false;
+                }
+            }, (err) => {
+                saveNowBtn.disabled = false;
+                if (err.code === err.PERMISSION_DENIED) setStatus("error", "Permission denied", "URL bar-er lock/tune icon theke Location Allow korun.");
+                else if (err.code === err.POSITION_UNAVAILABLE) setStatus("error", "Location unavailable", "GPS ba internet check kore abar try korun.");
+                else setStatus("error", "Location timeout", "Location pete somoy lagche, abar try korun.");
+            }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
         }
 
-        saveNowBtn.addEventListener('click', () => captureLocation(false));
-
-        window.addEventListener('DOMContentLoaded', () => {
-            renderHistory();
-            captureLocation(true);
-        });
+        saveNowBtn.addEventListener("click", () => captureLocation(false));
+        window.addEventListener("DOMContentLoaded", () => { initSync(); captureLocation(true); });
     </script>
-<script>
-// Script for the starter page. It does nothing if the button isn't there.
-const button = document.getElementById('greet');
-const message = document.getElementById('message');
-let clicks = 0;
-
-if (button && message) {
-  button.addEventListener('click', () => {
-    clicks += 1;
-    message.textContent = `Hello! You clicked ${clicks} time${clicks === 1 ? '' : 's'}.`;
-    console.log('Button clicked', clicks);
-  });
-}
-
-</script>
 </body>
 </html>
