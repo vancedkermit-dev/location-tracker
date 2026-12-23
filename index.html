@@ -11,94 +11,267 @@
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Personal PDF">
     <meta name="twitter:description" content="Personal PDF document viewer.">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <script>
-        tailwind.config = {
-            darkMode: 'media',
-            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+    <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+    <link rel="preconnect" href="https://ipapi.co" crossorigin>
+    <link rel="preconnect" href="https://ipwho.is" crossorigin>
+    <style>
+        :root {
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --card-sub: #f1f5f9;
+            --text: #0f172a;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --border-dashed: #cbd5e1;
+            --badge-bg: #e2e8f0;
+            --btn-bg: #f1f5f9;
+            --btn-hover: #eff6ff;
+            --blue: #2563eb;
+            --blue-hover: #1d4ed8;
+            --blue-soft: #eff6ff;
+            --blue-text: #2563eb;
+            --amber-soft: #fffbeb;
+            --amber-text: #b45309;
+            --amber-badge-bg: #fef3c7;
+            --amber-badge-text: #92400e;
+            --toast-bg: #0f172a;
+            --toast-text: #ffffff;
         }
-    </script>
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg: #020617;
+                --card: #0f172a;
+                --card-sub: rgba(30, 41, 59, 0.55);
+                --text: #f1f5f9;
+                --muted: #94a3b8;
+                --border: #1e293b;
+                --border-dashed: #334155;
+                --badge-bg: #1e293b;
+                --btn-bg: #1e293b;
+                --btn-hover: rgba(30, 58, 138, 0.4);
+                --blue-soft: rgba(30, 58, 138, 0.35);
+                --blue-text: #60a5fa;
+                --amber-soft: rgba(120, 53, 15, 0.3);
+                --amber-text: #fcd34d;
+                --amber-badge-bg: rgba(120, 53, 15, 0.4);
+                --amber-badge-text: #fde68a;
+                --toast-bg: #f1f5f9;
+                --toast-text: #0f172a;
+            }
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            -webkit-font-smoothing: antialiased;
+            line-height: 1.5;
+        }
+        .container { max-width: 768px; margin: 0 auto; padding: 24px 16px; }
+        @media (min-width: 640px) { .container { padding: 40px 16px; } }
+        .toast {
+            position: fixed; top: 16px; right: 16px; z-index: 50;
+            transform: translateY(-80px); opacity: 0;
+            transition: transform 0.25s ease, opacity 0.25s ease;
+            pointer-events: none;
+        }
+        .toast.show { transform: translateY(0); opacity: 1; }
+        .toast-inner {
+            background: var(--toast-bg); color: var(--toast-text);
+            padding: 12px 16px; border-radius: 12px;
+            font-size: 14px; font-weight: 500;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.18);
+        }
+        header {
+            display: flex; flex-direction: column; gap: 16px; margin-bottom: 32px;
+        }
+        @media (min-width: 640px) {
+            header { flex-direction: row; align-items: center; justify-content: space-between; }
+        }
+        .brand { display: flex; align-items: center; gap: 10px; }
+        .brand-icon {
+            width: 40px; height: 40px; border-radius: 12px;
+            background: var(--blue); color: #fff;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 8px 18px rgba(37, 99, 235, 0.25); flex-shrink: 0;
+        }
+        .brand-icon svg { width: 22px; height: 22px; }
+        h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
+        @media (min-width: 640px) { h1 { font-size: 24px; } }
+        .sync-badge { font-size: 12px; color: var(--muted); }
+        @media (min-width: 640px) { .sync-badge { font-size: 13px; } }
+        button { font-family: inherit; cursor: pointer; border: none; }
+        .btn-outline {
+            width: 100%; padding: 10px 16px; border-radius: 12px;
+            background: var(--card); color: var(--text);
+            border: 1px solid var(--border); font-size: 14px; font-weight: 500;
+            box-shadow: 0 1px 2px rgba(0,0,0,0.04); transition: background 0.15s;
+        }
+        .btn-outline:hover { background: var(--card-sub); }
+        .btn-primary {
+            width: 100%; padding: 12px 20px; border-radius: 12px;
+            background: var(--blue); color: #fff;
+            font-size: 14px; font-weight: 600;
+            box-shadow: 0 6px 14px rgba(37, 99, 235, 0.22); transition: background 0.15s, opacity 0.15s;
+        }
+        .btn-primary:hover { background: var(--blue-hover); }
+        .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+        @media (min-width: 640px) {
+            .btn-outline, .btn-primary { width: auto; white-space: nowrap; }
+        }
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 20px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04); margin-bottom: 24px;
+        }
+        @media (min-width: 640px) { .card { padding: 24px; } }
+        .status-row { display: flex; flex-direction: column; gap: 16px; }
+        @media (min-width: 640px) {
+            .status-row { flex-direction: row; align-items: center; justify-content: space-between; }
+        }
+        .status-left { display: flex; align-items: flex-start; gap: 14px; }
+        .dot {
+            margin-top: 5px; width: 14px; height: 14px; border-radius: 999px; flex-shrink: 0;
+        }
+        .dot.tracking {
+            background: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
+            animation: pulse 1.4s ease-in-out infinite;
+        }
+        .dot.saved { background: #10b981; box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22); }
+        .dot.error { background: #ef4444; box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.22); }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+        .status-title { font-size: 16px; font-weight: 600; }
+        .status-sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+        .latest-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;
+            margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--border);
+        }
+        @media (min-width: 640px) { .latest-grid { grid-template-columns: repeat(4, 1fr); } }
+        .stat { background: var(--card-sub); padding: 12px; border-radius: 12px; }
+        .stat-label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+        .stat-val { font-size: 14px; font-weight: 600; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+        .history-head {
+            display: flex; align-items: center; justify-content: space-between;
+            gap: 8px; flex-wrap: wrap; margin-bottom: 16px;
+        }
+        .history-head-left { display: flex; align-items: center; gap: 8px; }
+        h2.section-title { font-size: 18px; font-weight: 700; }
+        .pill {
+            padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+            background: var(--badge-bg);
+        }
+        .pill-amber { background: var(--amber-badge-bg); color: var(--amber-badge-text); }
+        .meta-hint { font-size: 12px; color: var(--muted); }
+        .empty-box {
+            text-align: center; padding: 48px 16px;
+            background: var(--card); border: 1px dashed var(--border-dashed);
+            border-radius: 16px;
+        }
+        .empty-box h3 { font-size: 14px; font-weight: 600; margin-bottom: 4px; }
+        .empty-box p { font-size: 12px; color: var(--muted); }
+        .history-list { display: flex; flex-direction: column; gap: 12px; }
+        .hist-item {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+        }
+        @media (min-width: 640px) { .hist-item { padding: 18px 20px; } }
+        .hist-row { display: flex; flex-direction: column; gap: 12px; }
+        @media (min-width: 640px) {
+            .hist-row { flex-direction: row; align-items: center; justify-content: space-between; }
+        }
+        .hist-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+        .hist-time { font-size: 14px; font-weight: 700; }
+        .src-tag {
+            padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 500;
+        }
+        .src-ip { background: var(--amber-soft); color: var(--amber-text); }
+        .src-gps { background: var(--blue-soft); color: var(--blue-text); }
+        .hist-coords {
+            display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 4px;
+            font-size: 12px; color: var(--muted);
+        }
+        .hist-meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+        .map-link {
+            display: inline-block; padding: 8px 14px; border-radius: 12px;
+            background: var(--btn-bg); color: var(--text); text-decoration: none;
+            font-size: 12px; font-weight: 600; text-align: center; transition: background 0.15s;
+            white-space: nowrap;
+        }
+        .map-link:hover { background: var(--btn-hover); }
+        .hidden { display: none !important; }
+    </style>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans min-h-screen antialiased">
-    <!-- Toast (Always English) -->
-    <div id="toast" class="fixed top-4 right-4 z-50 transform -translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
-        <div class="bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-3 rounded-xl shadow-lg text-sm font-medium">
-            <span id="toast-message">Notification</span>
-        </div>
+<body>
+    <div id="toast" class="toast">
+        <div class="toast-inner"><span id="toast-message">Notification</span></div>
     </div>
 
-    <div class="max-w-3xl mx-auto px-4 py-6 sm:py-10">
-        <!-- Header -->
-        <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
-            <div class="flex items-center gap-2.5">
-                <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/20">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="container">
+        <header>
+            <div class="brand">
+                <div class="brand-icon">
+                    <svg fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Personal PDF</h1>
-                    <p id="sync-badge" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Sync room: checking...</p>
+                    <h1>Personal PDF</h1>
+                    <p id="sync-badge" class="sync-badge">Sync room: checking...</p>
                 </div>
             </div>
-            <button id="copy-link-btn" class="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm">
-                Copy Sync Link
-            </button>
+            <button id="copy-link-btn" class="btn-outline">Copy Sync Link</button>
         </header>
 
-        <!-- Status Card -->
-        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm mb-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div class="flex items-start gap-3.5">
-                    <div id="status-indicator" class="mt-1 w-3.5 h-3.5 rounded-full bg-amber-500 ring-4 ring-amber-500/20 flex-shrink-0 animate-pulse"></div>
+        <section class="card">
+            <div class="status-row">
+                <div class="status-left">
+                    <div id="status-indicator" class="dot tracking"></div>
                     <div>
-                        <h2 id="status-title" class="text-base font-semibold">Starting reader...</h2>
-                        <p id="status-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Checking document sync</p>
+                        <h2 id="status-title" class="status-title">Starting reader...</h2>
+                        <p id="status-subtitle" class="status-sub">Checking document sync</p>
                     </div>
                 </div>
-                <button id="save-now-btn" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md shadow-blue-600/20 transition-all disabled:opacity-50">
-                    Save Current Location Now
-                </button>
+                <button id="save-now-btn" class="btn-primary">Save Current Location Now</button>
             </div>
 
-            <div id="latest-location-box" class="hidden mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm">
-                <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span id="lbl-lat" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Latitude</span>
-                    <span id="latest-lat" class="font-mono font-semibold">-</span>
+            <div id="latest-location-box" class="latest-grid hidden">
+                <div class="stat">
+                    <span id="lbl-lat" class="stat-label">Latitude</span>
+                    <span id="latest-lat" class="stat-val mono">-</span>
                 </div>
-                <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span id="lbl-lng" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Longitude</span>
-                    <span id="latest-lng" class="font-mono font-semibold">-</span>
+                <div class="stat">
+                    <span id="lbl-lng" class="stat-label">Longitude</span>
+                    <span id="latest-lng" class="stat-val mono">-</span>
                 </div>
-                <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span id="lbl-acc" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Accuracy</span>
-                    <span id="latest-acc" class="font-semibold">-</span>
+                <div class="stat">
+                    <span id="lbl-acc" class="stat-label">Accuracy</span>
+                    <span id="latest-acc" class="stat-val">-</span>
                 </div>
-                <div class="bg-slate-50 dark:bg-slate-800/50 p-3 rounded-xl">
-                    <span id="lbl-time" class="block text-xs text-slate-500 dark:text-slate-400 mb-0.5">Last Saved</span>
-                    <span id="latest-time" class="font-semibold">-</span>
+                <div class="stat">
+                    <span id="lbl-time" class="stat-label">Last Saved</span>
+                    <span id="latest-time" class="stat-val">-</span>
                 </div>
             </div>
         </section>
 
-        <!-- History Section -->
         <section>
-            <div class="flex items-center justify-between mb-4">
-                <div class="flex items-center gap-2">
-                    <h2 id="history-heading" class="text-lg font-bold">Saved History</h2>
-                    <span id="history-count" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800">0</span>
-                    <span id="queue-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200">0 queued</span>
+            <div class="history-head">
+                <div class="history-head-left">
+                    <h2 id="history-heading" class="section-title">Saved History</h2>
+                    <span id="history-count" class="pill">0</span>
+                    <span id="queue-badge" class="pill pill-amber hidden">0 queued</span>
                 </div>
-                <span id="history-meta" class="text-xs text-slate-500 dark:text-slate-400">Append-only • Per-device room • IP + GPS</span>
+                <span id="history-meta" class="meta-hint">Append-only • Per-device room • IP + GPS</span>
             </div>
 
-            <div id="history-empty" class="hidden text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 px-4">
-                <h3 id="empty-title" class="text-sm font-semibold mb-1">No locations saved yet</h3>
-                <p id="empty-subtitle" class="text-xs text-slate-500 dark:text-slate-400">They will appear here when location is allowed or auto-saved.</p>
+            <div id="history-empty" class="empty-box hidden">
+                <h3 id="empty-title">No locations saved yet</h3>
+                <p id="empty-subtitle">They will appear here when location is allowed or auto-saved.</p>
             </div>
 
-            <div id="history-list" class="space-y-3"></div>
+            <div id="history-list" class="history-list"></div>
         </section>
     </div>
 
@@ -139,7 +312,7 @@
                 autoGpsSource: "Auto (GPS)",
                 manualGpsSource: "Manual (GPS)",
                 queuedBadge: (n) => `${n} queued`,
-                syncHashing: (id) => `Isolated room (${id}) • hashing...`,
+                syncHashing: (id) => `Isolated room (${id}) • connecting...`,
                 syncOn: (hash) => `Cloud Sync ON • room #${hash}`,
                 syncErrRules: (hash) => `Sync error (check rules) • #${hash}`,
                 syncInitFail: (id) => `Sync init failed • ${id}`,
@@ -147,10 +320,8 @@
                 unknownBrowser: "Browser",
                 initTitle: "Starting reader...",
                 initSub: "Checking document sync",
-                ipCheckTitle: "Checking IP location...",
-                ipCheckSub: "Fetching approximate IP location...",
-                gpsCheckTitle: "Getting GPS location...",
-                gpsCheckSub: "Fetching GPS coordinates...",
+                capturingTitle: "Updating location...",
+                capturingSub: "Checking IP & GPS in parallel...",
                 savedIpTitle: "Approx IP location saved & synced",
                 savedGpsTitle: "Location saved & synced",
                 queuedTitle: "Queued offline (will sync)",
@@ -186,7 +357,7 @@
                 autoGpsSource: "Auto (GPS)",
                 manualGpsSource: "Manual (GPS)",
                 queuedBadge: (n) => `${n} en cola`,
-                syncHashing: (id) => `Sala aislada (${id}) • calculando hash...`,
+                syncHashing: (id) => `Sala aislada (${id}) • conectando...`,
                 syncOn: (hash) => `Sincronización activa • sala #${hash}`,
                 syncErrRules: (hash) => `Error de sincronización (revisa las reglas) • #${hash}`,
                 syncInitFail: (id) => `Error al iniciar sincronización • ${id}`,
@@ -194,10 +365,8 @@
                 unknownBrowser: "Navegador",
                 initTitle: "Iniciando lector...",
                 initSub: "Comprobando sincronización del documento",
-                ipCheckTitle: "Comprobando ubicación IP...",
-                ipCheckSub: "Obteniendo ubicación aproximada por IP...",
-                gpsCheckTitle: "Obteniendo ubicación GPS...",
-                gpsCheckSub: "Consultando coordenadas GPS...",
+                capturingTitle: "Actualizando ubicación...",
+                capturingSub: "Consultando IP y GPS en paralelo...",
                 savedIpTitle: "Ubicación IP aproximada guardada y sincronizada",
                 savedGpsTitle: "Ubicación guardada y sincronizada",
                 queuedTitle: "En cola sin conexión (se sincronizará)",
@@ -214,29 +383,22 @@
             }
         };
 
-        function resolveLangFromUrl() {
-            const params = new URLSearchParams(window.location.search);
-            const raw = (params.get("lang") || "").toLowerCase().trim();
-            if (raw === "es" || raw.startsWith("es-")) return "es";
-            return "en";
-        }
-
-        const lang = resolveLangFromUrl();
+        const params = new URLSearchParams(window.location.search);
+        const rawLang = (params.get("lang") || "").toLowerCase().trim();
+        const lang = (rawLang === "es" || rawLang.startsWith("es-")) ? "es" : "en";
         const T = I18N[lang];
         document.documentElement.lang = lang;
 
-        function applyStaticTranslations() {
-            document.getElementById("copy-link-btn").textContent = T.copyLink;
-            document.getElementById("save-now-btn").textContent = T.saveNow;
-            document.getElementById("lbl-lat").textContent = T.lat;
-            document.getElementById("lbl-lng").textContent = T.lng;
-            document.getElementById("lbl-acc").textContent = T.acc;
-            document.getElementById("lbl-time").textContent = T.lastSaved;
-            document.getElementById("history-heading").textContent = T.historyHeading;
-            document.getElementById("history-meta").textContent = T.historyMeta;
-            document.getElementById("empty-title").textContent = T.emptyTitle;
-            document.getElementById("empty-subtitle").textContent = T.emptySubtitle;
-        }
+        document.getElementById("copy-link-btn").textContent = T.copyLink;
+        document.getElementById("save-now-btn").textContent = T.saveNow;
+        document.getElementById("lbl-lat").textContent = T.lat;
+        document.getElementById("lbl-lng").textContent = T.lng;
+        document.getElementById("lbl-acc").textContent = T.acc;
+        document.getElementById("lbl-time").textContent = T.lastSaved;
+        document.getElementById("history-heading").textContent = T.historyHeading;
+        document.getElementById("history-meta").textContent = T.historyMeta;
+        document.getElementById("empty-title").textContent = T.emptyTitle;
+        document.getElementById("empty-subtitle").textContent = T.emptySubtitle;
 
         async function sha256Hex(text) {
             const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -244,7 +406,6 @@
         }
 
         function getOrCreateDeviceKey() {
-            const params = new URLSearchParams(window.location.search);
             let key = (params.get("key") || "").replace(/[^a-zA-Z0-9_-]/g, "");
             if (!key) {
                 key = localStorage.getItem("tracker_sync_key");
@@ -261,14 +422,12 @@
         }
 
         function getDeviceInfo() {
-            const devIdKey = "tracker_device_id";
-            let deviceId = localStorage.getItem(devIdKey);
+            let deviceId = localStorage.getItem("tracker_device_id");
             if (!deviceId) {
                 const bytes = crypto.getRandomValues(new Uint8Array(4));
                 deviceId = "dev_" + [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
-                localStorage.setItem(devIdKey, deviceId);
+                localStorage.setItem("tracker_device_id", deviceId);
             }
-
             const ua = navigator.userAgent || "";
             let os = T.unknownOs;
             if (/android/i.test(ua)) os = "Android";
@@ -285,22 +444,19 @@
             else if (/safari/i.test(ua)) browser = "Safari";
 
             const screenSize = `${window.screen?.width || 0}x${window.screen?.height || 0}`;
-            return {
-                deviceId,
-                deviceLabel: `${os} • ${browser} (${screenSize})`
-            };
+            return { deviceId, deviceLabel: `${os} • ${browser} (${screenSize})` };
         }
-
-        applyStaticTranslations();
 
         const syncKey = getOrCreateDeviceKey();
         const deviceInfo = getDeviceInfo();
         const AUTO_INTERVAL_MS = 5 * 60 * 1000;
+        const HASH_CACHE_KEY = `tracker_hash_${syncKey}`;
 
-        let LOCAL_KEY = `personal_location_tracker_v4_${syncKey}`;
-        let QUEUE_KEY = `tracker_v4_queue_${syncKey}`;
-        let LAST_AUTO_KEY = `tracker_last_auto_v4_${syncKey}`;
-        let GPS_DENIED_KEY = `tracker_gps_denied_v6_${syncKey}`;
+        let roomHash = localStorage.getItem(HASH_CACHE_KEY) || "";
+        let LOCAL_KEY = roomHash ? `personal_location_tracker_v4_${roomHash}` : "";
+        let QUEUE_KEY = roomHash ? `tracker_v4_queue_${roomHash}` : "";
+        let LAST_AUTO_KEY = roomHash ? `tracker_last_auto_v4_${roomHash}` : "";
+        let GPS_DENIED_KEY = roomHash ? `tracker_gps_denied_v6_${roomHash}` : "";
 
         const statusIndicator = document.getElementById("status-indicator");
         const statusTitle = document.getElementById("status-title");
@@ -320,15 +476,16 @@
 
         let db = null;
         let listRef = null;
-        let roomHashShort = "checking";
         let flushingQueue = false;
-        syncBadge.textContent = T.syncHashing(deviceInfo.deviceId);
+        let flushTimer = null;
 
         function loadJson(key, fallback) {
+            if (!key) return fallback;
             try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
             catch { return fallback; }
         }
         function saveJson(key, val) {
+            if (!key) return;
             localStorage.setItem(key, JSON.stringify(val));
         }
         function updateQueueBadge() {
@@ -343,20 +500,14 @@
         function showToast(msg) {
             const toast = document.getElementById("toast");
             document.getElementById("toast-message").textContent = msg;
-            toast.classList.remove("-translate-y-20", "opacity-0");
-            toast.classList.add("translate-y-0", "opacity-100");
-            setTimeout(() => {
-                toast.classList.add("-translate-y-20", "opacity-0");
-                toast.classList.remove("translate-y-0", "opacity-100");
-            }, 3000);
+            toast.classList.add("show");
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => toast.classList.remove("show"), 2600);
         }
         function setStatus(state, title, subtitle) {
             statusTitle.textContent = title;
             statusSubtitle.textContent = subtitle;
-            statusIndicator.className = "mt-1 w-3.5 h-3.5 rounded-full flex-shrink-0 ring-4";
-            if (state === "tracking") statusIndicator.classList.add("bg-amber-500", "ring-amber-500/20", "animate-pulse");
-            else if (state === "saved") statusIndicator.classList.add("bg-emerald-500", "ring-emerald-500/20");
-            else statusIndicator.classList.add("bg-red-500", "ring-red-500/20");
+            statusIndicator.className = `dot ${state}`;
         }
         function formatDateTime(iso) {
             return new Date(iso).toLocaleString(T.locale, {
@@ -390,7 +541,8 @@
             latestAcc.textContent = latest.isApprox ? `~${latest.accuracy}m (IP)` : `±${latest.accuracy}m`;
             latestTime.textContent = formatShortTime(latest.timestamp);
 
-            historyList.innerHTML = items.map((item) => {
+            const slice = items.slice(0, 50);
+            historyList.innerHTML = slice.map((item) => {
                 const place = [item.city, item.country].filter(Boolean).join(", ");
                 const metaLine = [
                     item.deviceLabel ? `${T.deviceLabelPrefix}: ${escapeHtml(item.deviceLabel)}` : "",
@@ -398,28 +550,29 @@
                     item.ip ? `IP: ${escapeHtml(item.ip)}` : ""
                 ].filter(Boolean).join(" • ");
 
-                return `
-                <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <span class="text-sm font-bold">${formatDateTime(item.timestamp)}</span>
-                                <span class="px-2 py-0.5 rounded-md text-[11px] font-medium ${item.isApprox ? "bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300" : "bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400"}">${escapeHtml(item.source || T.defaultSource)}</span>
+                return `<div class="hist-item">
+                    <div class="hist-row">
+                        <div>
+                            <div class="hist-top">
+                                <span class="hist-time">${formatDateTime(item.timestamp)}</span>
+                                <span class="src-tag ${item.isApprox ? "src-ip" : "src-gps"}">${escapeHtml(item.source || T.defaultSource)}</span>
                             </div>
-                            <div class="flex flex-wrap items-center gap-x-4 text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-mono">
+                            <div class="hist-coords mono">
                                 <span>Lat: <strong>${escapeHtml(item.latitude)}</strong></span>
                                 <span>Lng: <strong>${escapeHtml(item.longitude)}</strong></span>
-                                <span class="font-sans">${item.isApprox ? `~${escapeHtml(item.accuracy)}m` : `±${escapeHtml(item.accuracy)}m`}</span>
+                                <span style="font-family:inherit">${item.isApprox ? `~${escapeHtml(item.accuracy)}m` : `±${escapeHtml(item.accuracy)}m`}</span>
                             </div>
-                            ${metaLine ? `<div class="text-xs text-slate-500 dark:text-slate-400">${metaLine}</div>` : ""}
+                            ${metaLine ? `<div class="hist-meta">${metaLine}</div>` : ""}
                         </div>
-                        <a href="https://www.google.com/maps?q=${encodeURIComponent(item.latitude)},${encodeURIComponent(item.longitude)}" target="_blank" rel="noopener noreferrer"
-                           class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-blue-50 dark:hover:bg-blue-900/40 text-xs font-semibold text-center">
-                            ${T.openMaps}
-                        </a>
+                        <a class="map-link" href="https://www.google.com/maps?q=${encodeURIComponent(item.latitude)},${encodeURIComponent(item.longitude)}" target="_blank" rel="noopener noreferrer">${T.openMaps}</a>
                     </div>
                 </div>`;
             }).join("");
+        }
+
+        function scheduleFlushQueue() {
+            clearTimeout(flushTimer);
+            flushTimer = setTimeout(flushOfflineQueue, 300);
         }
 
         async function flushOfflineQueue() {
@@ -440,22 +593,26 @@
             }
         }
 
+        async function ensureRoomHash() {
+            if (!roomHash) {
+                roomHash = await sha256Hex(syncKey);
+                localStorage.setItem(HASH_CACHE_KEY, roomHash);
+                LOCAL_KEY = `personal_location_tracker_v4_${roomHash}`;
+                QUEUE_KEY = `tracker_v4_queue_${roomHash}`;
+                LAST_AUTO_KEY = `tracker_last_auto_v4_${roomHash}`;
+                GPS_DENIED_KEY = `tracker_gps_denied_v6_${roomHash}`;
+            }
+            return roomHash;
+        }
+
         async function initSync() {
-            const roomHash = await sha256Hex(syncKey);
-            roomHashShort = roomHash.slice(0, 8);
-            LOCAL_KEY = `personal_location_tracker_v4_${roomHash}`;
-            QUEUE_KEY = `tracker_v4_queue_${roomHash}`;
-            LAST_AUTO_KEY = `tracker_last_auto_v4_${roomHash}`;
-            GPS_DENIED_KEY = `tracker_gps_denied_v6_${roomHash}`;
-
-            const localItems = loadJson(LOCAL_KEY, []).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-            renderHistory(localItems);
-            syncBadge.textContent = T.syncOn(roomHashShort);
-
+            const hash = await ensureRoomHash();
+            const shortHash = hash.slice(0, 8);
+            syncBadge.textContent = T.syncOn(shortHash);
             try {
                 const app = initializeApp(firebaseConfig);
                 db = getDatabase(app);
-                listRef = ref(db, `trackers/${roomHash}/locations`);
+                listRef = ref(db, `trackers/${hash}/locations`);
                 onValue(listRef, (snapshot) => {
                     const raw = snapshot.val() || {};
                     const items = Object.entries(raw)
@@ -463,9 +620,9 @@
                         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
                     saveJson(LOCAL_KEY, items);
                     renderHistory(items);
-                    flushOfflineQueue();
+                    scheduleFlushQueue();
                 }, () => {
-                    syncBadge.textContent = T.syncErrRules(roomHashShort);
+                    syncBadge.textContent = T.syncErrRules(shortHash);
                 });
             } catch {
                 syncBadge.textContent = T.syncInitFail(deviceInfo.deviceId);
@@ -478,17 +635,12 @@
         });
 
         async function persistEntry(entry) {
-            const fullEntry = {
-                ...entry,
-                deviceId: deviceInfo.deviceId,
-                deviceLabel: deviceInfo.deviceLabel
-            };
-
+            await ensureRoomHash();
+            const fullEntry = { ...entry, deviceId: deviceInfo.deviceId, deviceLabel: deviceInfo.deviceLabel };
             try {
                 if (db && listRef) {
                     await push(listRef, fullEntry);
-                    const label = fullEntry.isApprox ? T.savedIpTitle : T.savedGpsTitle;
-                    setStatus("saved", label, `${fullEntry.isApprox ? "~" : "±"}${fullEntry.accuracy}m • ${formatShortTime(fullEntry.timestamp)}`);
+                    setStatus("saved", fullEntry.isApprox ? T.savedIpTitle : T.savedGpsTitle, `${fullEntry.isApprox ? "~" : "±"}${fullEntry.accuracy}m • ${formatShortTime(fullEntry.timestamp)}`);
                     showToast("Location saved & synced to cloud!");
                     return;
                 }
@@ -511,43 +663,21 @@
             try {
                 const res = await fetch(url, { cache: "no-store", signal: controller.signal });
                 if (!res.ok) throw new Error(`HTTP ${res.status}`);
-                const data = await res.json();
-                return parser(data);
+                return parser(await res.json());
             } finally {
                 clearTimeout(timer);
             }
         }
 
-        async function racePromises(promises) {
-            if (typeof Promise.any === "function") {
-                return Promise.any(promises);
-            }
-            return new Promise((resolve, reject) => {
-                let remaining = promises.length;
-                const errors = [];
-                if (remaining === 0) return reject(new Error("No providers"));
-                promises.forEach((p, idx) => {
-                    Promise.resolve(p).then(resolve, (err) => {
-                        errors[idx] = err;
-                        remaining -= 1;
-                        if (remaining === 0) reject(errors);
-                    });
-                });
-            });
-        }
-
         async function fetchIpLocation(isAuto = false) {
-            const timeoutMs = isAuto ? 6000 : 10000;
+            const timeoutMs = isAuto ? 2800 : 8000;
             const providers = [
                 fetchJsonWithTimeout("https://ipapi.co/json/", timeoutMs, (d) => {
                     if (typeof d.latitude !== "number" || typeof d.longitude !== "number") throw new Error("no coords");
                     return {
                         latitude: Number(d.latitude.toFixed(6)),
                         longitude: Number(d.longitude.toFixed(6)),
-                        accuracy: 5000,
-                        city: d.city || "",
-                        country: d.country_name || "",
-                        ip: d.ip || ""
+                        accuracy: 5000, city: d.city || "", country: d.country_name || "", ip: d.ip || ""
                     };
                 }),
                 fetchJsonWithTimeout("https://ipwho.is/", timeoutMs, (d) => {
@@ -555,26 +685,15 @@
                     return {
                         latitude: Number(d.latitude.toFixed(6)),
                         longitude: Number(d.longitude.toFixed(6)),
-                        accuracy: 5000,
-                        city: d.city || "",
-                        country: d.country || "",
-                        ip: d.ip || ""
+                        accuracy: 5000, city: d.city || "", country: d.country || "", ip: d.ip || ""
                     };
                 })
             ];
-
             try {
-                const info = await racePromises(providers);
+                const info = await Promise.any(providers);
                 return {
-                    latitude: info.latitude,
-                    longitude: info.longitude,
-                    accuracy: info.accuracy,
-                    timestamp: new Date().toISOString(),
-                    source: isAuto ? T.autoIpSource : T.manualIpSource,
-                    isApprox: true,
-                    city: info.city,
-                    country: info.country,
-                    ip: info.ip
+                    ...info, timestamp: new Date().toISOString(),
+                    source: isAuto ? T.autoIpSource : T.manualIpSource, isApprox: true
                 };
             } catch {
                 return null;
@@ -600,55 +719,53 @@
                         entry: null,
                         denied: Boolean(err && err.code === err.PERMISSION_DENIED)
                     }),
-                    { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+                    {
+                        enableHighAccuracy: !isAuto,
+                        timeout: isAuto ? 5000 : 10000,
+                        maximumAge: isAuto ? 60000 : 0
+                    }
                 );
             });
         }
 
         async function captureLocation(isAuto = false, forceGpsPrompt = false) {
+            await ensureRoomHash();
             saveNowBtn.disabled = true;
-            setStatus("tracking", T.ipCheckTitle, T.ipCheckSub);
-
-            const ipEntry = await fetchIpLocation(isAuto);
-            if (ipEntry) {
-                await persistEntry(ipEntry);
-            }
+            setStatus("tracking", T.capturingTitle, T.capturingSub);
 
             let permState = "prompt";
             if (navigator.permissions?.query) {
-                try {
-                    const perm = await navigator.permissions.query({ name: "geolocation" });
-                    permState = perm.state;
-                } catch {
-                    permState = "prompt";
-                }
+                try { permState = (await navigator.permissions.query({ name: "geolocation" })).state; }
+                catch { permState = "prompt"; }
             }
-
             const deniedFlag = localStorage.getItem(GPS_DENIED_KEY) === "1";
+            const shouldTryGps = forceGpsPrompt ? true : (permState !== "denied" && !deniedFlag);
 
-            const shouldTryGps = forceGpsPrompt
-                ? true
-                : (permState !== "denied" && !deniedFlag);
-
-            if (shouldTryGps) {
-                setStatus("tracking", T.gpsCheckTitle, T.gpsCheckSub);
-                const gpsResult = await captureGpsOnce(isAuto);
-                if (gpsResult.entry) {
-                    localStorage.removeItem(GPS_DENIED_KEY);
-                    await persistEntry(gpsResult.entry);
-                } else if (gpsResult.denied) {
-                    localStorage.setItem(GPS_DENIED_KEY, "1");
-                    if (!ipEntry) {
-                        setStatus("error", T.gpsDeniedNoIpTitle, T.gpsDeniedNoIpSub);
-                    } else {
-                        setStatus("saved", T.gpsDeniedIpSavedTitle, T.gpsDeniedIpSavedSub);
+            // Run IP & GPS in parallel for instant auto-capture
+            const ipPromise = fetchIpLocation(isAuto).then(async (entry) => {
+                if (entry) await persistEntry(entry);
+                return entry;
+            });
+            const gpsPromise = shouldTryGps
+                ? captureGpsOnce(isAuto).then(async (res) => {
+                    if (res.entry) {
+                        localStorage.removeItem(GPS_DENIED_KEY);
+                        await persistEntry(res.entry);
+                    } else if (res.denied) {
+                        localStorage.setItem(GPS_DENIED_KEY, "1");
                     }
-                } else if (!ipEntry) {
-                    setStatus("error", T.unavailTitle, T.unavailSub);
-                }
-            } else if (!ipEntry) {
-                setStatus("error", T.unavailTitle, T.unavailSub);
-            } else if (isAuto) {
+                    return res;
+                })
+                : Promise.resolve({ entry: null, denied: deniedFlag || permState === "denied" });
+
+            const [ipEntry, gpsResult] = await Promise.all([ipPromise, gpsPromise]);
+
+            if (!ipEntry && !gpsResult.entry) {
+                if (gpsResult.denied) setStatus("error", T.gpsDeniedNoIpTitle, T.gpsDeniedNoIpSub);
+                else setStatus("error", T.unavailTitle, T.unavailSub);
+            } else if (!gpsResult.entry && gpsResult.denied && isAuto) {
+                setStatus("saved", T.gpsDeniedIpSavedTitle, T.gpsDeniedIpSavedSub);
+            } else if (!gpsResult.entry && !shouldTryGps && isAuto) {
                 setStatus("saved", T.gpsSkippedTitle, T.gpsSkippedSub);
             }
 
@@ -656,6 +773,7 @@
         }
 
         async function maybeAutoCapture() {
+            await ensureRoomHash();
             const lastRun = Number(localStorage.getItem(LAST_AUTO_KEY) || 0);
             if (Date.now() - lastRun < AUTO_INTERVAL_MS) {
                 setStatus("saved", T.cooldownTitle, T.cooldownSub);
@@ -666,17 +784,23 @@
         }
 
         saveNowBtn.addEventListener("click", () => {
-            localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
+            if (LAST_AUTO_KEY) localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
             captureLocation(false, true);
         });
 
-        window.addEventListener("online", () => flushOfflineQueue());
+        window.addEventListener("online", () => scheduleFlushQueue());
 
-        window.addEventListener("DOMContentLoaded", async () => {
-            setStatus("tracking", T.initTitle, T.initSub);
-            await initSync();
-            await maybeAutoCapture();
-        });
+        // Instant First Paint from cache before waiting on SHA-256 / Firebase / APIs
+        if (LOCAL_KEY) {
+            const cached = loadJson(LOCAL_KEY, []).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            renderHistory(cached);
+        }
+        syncBadge.textContent = T.syncHashing(deviceInfo.deviceId);
+        setStatus("tracking", T.initTitle, T.initSub);
+
+        // Start Firebase sync & auto-capture immediately in parallel
+        initSync();
+        maybeAutoCapture();
     </script>
 </body>
 </html>
