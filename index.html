@@ -3,15 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Personal Location Tracker (Synced)</title>
+    <title>Personal Location Tracker (v5)</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
     <script>
         tailwind.config = {
             darkMode: 'media',
             theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
         }
     </script>
+    <style>
+        #map-preview { height: 260px; z-index: 1; }
+    </style>
 </head>
 <body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans min-h-screen antialiased">
     <!-- Toast -->
@@ -21,7 +26,7 @@
         </div>
     </div>
 
-    <div class="max-w-3xl mx-auto px-4 py-6 sm:py-10">
+    <div class="max-w-4xl mx-auto px-4 py-6 sm:py-10">
         <!-- Header -->
         <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-8">
             <div class="flex items-center gap-2.5">
@@ -32,13 +37,21 @@
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">My Location Tracker</h1>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">My Location Tracker <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 align-middle ml-1">v5</span></h1>
                     <p id="sync-badge" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Sync room: checking...</p>
                 </div>
             </div>
-            <button id="copy-link-btn" class="w-full sm:w-auto flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm">
-                Copy Sync Link
-            </button>
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="copy-link-btn" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm">
+                    Copy Sync Link
+                </button>
+                <button id="export-json-btn" class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm">
+                    Export JSON
+                </button>
+                <button id="export-csv-btn" class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm">
+                    Export CSV
+                </button>
+            </div>
         </header>
 
         <!-- Status Card -->
@@ -49,6 +62,7 @@
                     <div>
                         <h2 id="status-title" class="text-base font-semibold">Starting tracker...</h2>
                         <p id="status-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Browser location permission check kora hocche</p>
+                        <p id="cooldown-countdown" class="text-xs font-medium text-blue-600 dark:text-blue-400 mt-1"></p>
                     </div>
                 </div>
                 <button id="save-now-btn" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md shadow-blue-600/20 transition-all disabled:opacity-50">
@@ -76,14 +90,28 @@
             </div>
         </section>
 
+        <!-- Map Preview -->
+        <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm mb-6">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h2 class="text-sm font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Route & Pin Preview</h2>
+                <span id="map-summary" class="text-xs text-slate-500 dark:text-slate-400">Waiting for coordinates...</span>
+            </div>
+            <div id="map-preview" class="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800"></div>
+        </section>
+
         <!-- History Section -->
         <section>
-            <div class="flex items-center justify-between mb-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div class="flex items-center gap-2">
                     <h2 class="text-lg font-bold">Saved History</h2>
                     <span id="history-count" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-200 dark:bg-slate-800">0</span>
+                    <span id="queue-badge" class="hidden px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200">0 queued</span>
                 </div>
-                <span class="text-xs text-slate-500 dark:text-slate-400">Append-only • Per-device room • GPS + IP</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                    <button data-filter="all" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">All</button>
+                    <button data-filter="gps" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">GPS</button>
+                    <button data-filter="ip" class="filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">IP Approx</button>
+                </div>
             </div>
 
             <div id="history-empty" class="hidden text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 px-4">
@@ -165,16 +193,25 @@
 
         const syncKey = getOrCreateDeviceKey();
         const deviceInfo = getDeviceInfo();
-        const LOCAL_KEY = `personal_location_tracker_v4_${syncKey}`;
-        const AUTO_INTERVAL_MS = 30 * 60 * 1000; // 30 minutes per-device cooldown
-        const LAST_AUTO_KEY = `tracker_last_auto_v4_${syncKey}`;
+        const AUTO_INTERVAL_MS = 30 * 60 * 1000;
+        const DEDUP_WINDOW_MS = 5 * 60 * 1000;
+        const DEDUP_METERS = 75;
+
+        let roomHash = "";
+        let roomHashShort = "checking";
+        let LOCAL_KEY = `tracker_v5_cache_${syncKey}`;
+        let QUEUE_KEY = `tracker_v5_queue_${syncKey}`;
+        let LAST_AUTO_KEY = `tracker_last_auto_v5_${syncKey}`;
 
         const statusIndicator = document.getElementById("status-indicator");
         const statusTitle = document.getElementById("status-title");
         const statusSubtitle = document.getElementById("status-subtitle");
+        const cooldownEl = document.getElementById("cooldown-countdown");
         const syncBadge = document.getElementById("sync-badge");
         const saveNowBtn = document.getElementById("save-now-btn");
         const copyLinkBtn = document.getElementById("copy-link-btn");
+        const exportJsonBtn = document.getElementById("export-json-btn");
+        const exportCsvBtn = document.getElementById("export-csv-btn");
         const latestBox = document.getElementById("latest-location-box");
         const latestLat = document.getElementById("latest-lat");
         const latestLng = document.getElementById("latest-lng");
@@ -183,18 +220,26 @@
         const historyList = document.getElementById("history-list");
         const historyCount = document.getElementById("history-count");
         const historyEmpty = document.getElementById("history-empty");
+        const queueBadge = document.getElementById("queue-badge");
+        const mapSummary = document.getElementById("map-summary");
 
         let db = null;
         let listRef = null;
-        let roomHashShort = "checking";
+        let allItems = [];
+        let activeFilter = "all";
+        let flushingQueue = false;
+
+        let mapInstance = null;
+        let mapLayerGroup = null;
+
         syncBadge.textContent = `Isolated room (${deviceInfo.deviceId}) • hashing...`;
 
-        function loadLocalHistory() {
-            try { return JSON.parse(localStorage.getItem(LOCAL_KEY)) || []; }
-            catch { return []; }
+        function loadJson(key, fallback) {
+            try { return JSON.parse(localStorage.getItem(key)) ?? fallback; }
+            catch { return fallback; }
         }
-        function saveLocalHistory(items) {
-            localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
+        function saveJson(key, val) {
+            localStorage.setItem(key, JSON.stringify(val));
         }
         function showToast(msg) {
             const toast = document.getElementById("toast");
@@ -228,9 +273,80 @@
                 "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
             }[m]));
         }
+        function distanceMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const toRad = (d) => (d * Math.PI) / 180;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function updateQueueBadge() {
+            const q = loadJson(QUEUE_KEY, []);
+            if (q.length > 0) {
+                queueBadge.textContent = `${q.length} queued`;
+                queueBadge.classList.remove("hidden");
+            } else {
+                queueBadge.classList.add("hidden");
+            }
+        }
+
+        function updateCooldownText() {
+            const lastRun = Number(localStorage.getItem(LAST_AUTO_KEY) || 0);
+            const remaining = AUTO_INTERVAL_MS - (Date.now() - lastRun);
+            if (remaining > 0) {
+                const mins = Math.floor(remaining / 60000);
+                const secs = Math.floor((remaining % 60000) / 1000);
+                cooldownEl.textContent = `Auto-save cooldown: ${mins}m ${String(secs).padStart(2, "0")}s remaining`;
+            } else {
+                cooldownEl.textContent = "Auto-save cooldown: Ready";
+            }
+        }
+
+        function renderMap(items) {
+            if (!window.L) return;
+            if (!mapInstance) {
+                mapInstance = L.map("map-preview").setView([23.8103, 90.4125], 12);
+                L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                    attribution: "&copy; OpenStreetMap",
+                    maxZoom: 19
+                }).addTo(mapInstance);
+                mapLayerGroup = L.layerGroup().addTo(mapInstance);
+            }
+            mapLayerGroup.clearLayers();
+            const valid = items.filter((i) => typeof i.latitude === "number" && typeof i.longitude === "number").slice(0, 50);
+            if (valid.length === 0) {
+                mapSummary.textContent = "No coordinates to display";
+                return;
+            }
+            const coords = valid.slice().reverse().map((i) => [i.latitude, i.longitude]);
+            if (coords.length > 1) {
+                L.polyline(coords, { color: "#2563eb", weight: 3, opacity: 0.75 }).addTo(mapLayerGroup);
+            }
+            const latest = valid[0];
+            L.circleMarker([latest.latitude, latest.longitude], {
+                radius: 8, color: "#1d4ed8", fillColor: "#3b82f6", fillOpacity: 0.9
+            }).bindPopup(`Latest: ${escapeHtml(latest.source || "Saved")}`).addTo(mapLayerGroup);
+
+            const bounds = L.latLngBounds(coords);
+            mapInstance.fitBounds(bounds.pad(0.2), { maxZoom: 15 });
+            mapSummary.textContent = `${valid.length} points • Latest: ${latest.latitude}, ${latest.longitude}`;
+        }
 
         function renderHistory(items) {
-            historyCount.textContent = items.length;
+            allItems = items;
+            const filtered = items.filter((item) => {
+                if (activeFilter === "gps") return !item.isApprox;
+                if (activeFilter === "ip") return Boolean(item.isApprox);
+                return true;
+            });
+
+            historyCount.textContent = `${filtered.length}/${items.length}`;
+            updateQueueBadge();
+            renderMap(filtered.length > 0 ? filtered : items);
+
             if (items.length === 0) {
                 historyEmpty.classList.remove("hidden");
                 latestBox.classList.add("hidden");
@@ -245,7 +361,12 @@
             latestAcc.textContent = latest.isApprox ? `~${latest.accuracy}m (IP)` : `±${latest.accuracy}m`;
             latestTime.textContent = formatShortTime(latest.timestamp);
 
-            historyList.innerHTML = items.map((item) => {
+            if (filtered.length === 0) {
+                historyList.innerHTML = `<div class="text-center py-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-sm text-slate-500">No entries match the "${escapeHtml(activeFilter)}" filter.</div>`;
+                return;
+            }
+
+            historyList.innerHTML = filtered.map((item) => {
                 const place = [item.city, item.country].filter(Boolean).join(", ");
                 const metaLine = [
                     item.deviceLabel ? `Device: ${escapeHtml(item.deviceLabel)}` : "",
@@ -277,15 +398,76 @@
             }).join("");
         }
 
+        document.querySelectorAll(".filter-btn").forEach((btn) => {
+            btn.addEventListener("click", () => {
+                activeFilter = btn.dataset.filter;
+                document.querySelectorAll(".filter-btn").forEach((b) => {
+                    const isActive = b.dataset.filter === activeFilter;
+                    b.className = isActive
+                        ? "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white"
+                        : "filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800";
+                });
+                renderHistory(allItems);
+            });
+        });
+
+        function downloadFile(filename, content, mime) {
+            const blob = new Blob([content], { type: mime });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = filename;
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+
+        exportJsonBtn.addEventListener("click", () => {
+            downloadFile(`location-history-${roomHashShort}.json`, JSON.stringify(allItems, null, 2), "application/json");
+            showToast("JSON exported!");
+        });
+
+        exportCsvBtn.addEventListener("click", () => {
+            const cols = ["timestamp", "source", "isApprox", "latitude", "longitude", "accuracy", "city", "country", "ip", "deviceId", "deviceLabel"];
+            const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+            const lines = [cols.join(",")];
+            for (const item of allItems) {
+                lines.push(cols.map((c) => csvCell(item[c])).join(","));
+            }
+            downloadFile(`location-history-${roomHashShort}.csv`, lines.join("
+"), "text/csv;charset=utf-8;");
+            showToast("CSV exported!");
+        });
+
+        async function flushOfflineQueue() {
+            if (!db || !listRef || flushingQueue) return;
+            const queue = loadJson(QUEUE_KEY, []);
+            if (queue.length === 0) return;
+            flushingQueue = true;
+            const remaining = [];
+            for (const entry of queue) {
+                try { await push(listRef, entry); }
+                catch { remaining.push(entry); }
+            }
+            saveJson(QUEUE_KEY, remaining);
+            flushingQueue = false;
+            updateQueueBadge();
+            if (remaining.length === 0 && queue.length > 0) {
+                showToast(`Synced ${queue.length} queued offline entries!`);
+            }
+        }
+
         async function initSync() {
-            const localItems = loadLocalHistory().sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
+            roomHash = await sha256Hex(syncKey);
+            roomHashShort = roomHash.slice(0, 8);
+            LOCAL_KEY = `tracker_v5_cache_${roomHash}`;
+            QUEUE_KEY = `tracker_v5_queue_${roomHash}`;
+            LAST_AUTO_KEY = `tracker_last_auto_v5_${roomHash}`;
+
+            const localItems = loadJson(LOCAL_KEY, []).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
             renderHistory(localItems);
+            syncBadge.textContent = `Cloud Sync ON • room #${roomHashShort}`;
 
             try {
-                const roomHash = await sha256Hex(syncKey);
-                roomHashShort = roomHash.slice(0, 8);
-                syncBadge.textContent = `Cloud Sync ON • room #${roomHashShort}`;
-
                 const app = initializeApp(firebaseConfig);
                 db = getDatabase(app);
                 listRef = ref(db, `trackers/${roomHash}/locations`);
@@ -294,8 +476,9 @@
                     const items = Object.entries(raw)
                         .map(([id, val]) => ({ id, ...val }))
                         .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-                    saveLocalHistory(items);
+                    saveJson(LOCAL_KEY, items);
                     renderHistory(items);
+                    flushOfflineQueue();
                 }, () => {
                     syncBadge.textContent = `Sync error (Rules check koro) • #${roomHashShort}`;
                 });
@@ -309,12 +492,28 @@
             catch { showToast("Manual copy korun: " + window.location.href); }
         });
 
-        async function persistEntry(entry) {
+        function isDuplicateRecent(entry) {
+            const latest = allItems[0];
+            if (!latest) return false;
+            const age = Math.abs(new Date(entry.timestamp) - new Date(latest.timestamp));
+            if (age > DEDUP_WINDOW_MS) return false;
+            const sameMode = Boolean(entry.isApprox) === Boolean(latest.isApprox);
+            if (!sameMode) return false;
+            const dist = distanceMeters(entry.latitude, entry.longitude, latest.latitude, latest.longitude);
+            return dist <= DEDUP_METERS;
+        }
+
+        async function persistEntry(entry, isAuto = false) {
             const fullEntry = {
                 ...entry,
                 deviceId: deviceInfo.deviceId,
                 deviceLabel: deviceInfo.deviceLabel
             };
+
+            if (isAuto && isDuplicateRecent(fullEntry)) {
+                setStatus("saved", "Skipped duplicate auto-save", "Recent nearby entry already exists.");
+                return;
+            }
 
             try {
                 if (db && listRef) {
@@ -324,21 +523,54 @@
                     showToast("Cloud-e save & sync hoyeche!");
                     return;
                 }
+                throw new Error("DB not ready");
             } catch {
-                // fall through to local save
+                const queue = loadJson(QUEUE_KEY, []);
+                queue.push(fullEntry);
+                saveJson(QUEUE_KEY, queue);
+                const updated = [fullEntry, ...loadJson(LOCAL_KEY, [])];
+                saveJson(LOCAL_KEY, updated);
+                renderHistory(updated);
+                setStatus("saved", "Queued offline (will sync)", `${fullEntry.isApprox ? "~" : "±"}${fullEntry.accuracy}m • ${formatShortTime(fullEntry.timestamp)}`);
+                showToast("Offline queue-te save hoyeche!");
             }
-            const updated = [fullEntry, ...loadLocalHistory()];
-            saveLocalHistory(updated);
-            renderHistory(updated);
-            setStatus("saved", "Saved locally (sync pending)", `${fullEntry.isApprox ? "~" : "±"}${fullEntry.accuracy}m • ${formatShortTime(fullEntry.timestamp)}`);
+        }
+
+        async function fetchJsonWithTimeout(url, timeoutMs, parser) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+            try {
+                const res = await fetch(url, { cache: "no-store", signal: controller.signal });
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+                return parser(data);
+            } finally {
+                clearTimeout(timer);
+            }
+        }
+
+        async function racePromises(promises) {
+            if (typeof Promise.any === "function") {
+                return Promise.any(promises);
+            }
+            return new Promise((resolve, reject) => {
+                let remaining = promises.length;
+                const errors = [];
+                if (remaining === 0) return reject(new Error("No providers"));
+                promises.forEach((p, idx) => {
+                    Promise.resolve(p).then(resolve, (err) => {
+                        errors[idx] = err;
+                        remaining -= 1;
+                        if (remaining === 0) reject(errors);
+                    });
+                });
+            });
         }
 
         async function fetchIpFallbackLocation(isAuto = false) {
-            const endpoints = [
-                async () => {
-                    const res = await fetch("https://ipapi.co/json/", { cache: "no-store" });
-                    if (!res.ok) throw new Error("ipapi failed");
-                    const d = await res.json();
+            const timeoutMs = isAuto ? 6000 : 10000;
+            const providers = [
+                fetchJsonWithTimeout("https://ipapi.co/json/", timeoutMs, (d) => {
                     if (typeof d.latitude !== "number" || typeof d.longitude !== "number") throw new Error("no coords");
                     return {
                         latitude: Number(d.latitude.toFixed(6)),
@@ -348,12 +580,9 @@
                         country: d.country_name || "",
                         ip: d.ip || ""
                     };
-                },
-                async () => {
-                    const res = await fetch("https://ipwho.is/", { cache: "no-store" });
-                    if (!res.ok) throw new Error("ipwho failed");
-                    const d = await res.json();
-                    if (!d.success || typeof d.latitude !== "number") throw new Error("no coords");
+                }),
+                fetchJsonWithTimeout("https://ipwho.is/", timeoutMs, (d) => {
+                    if (!d.success || typeof d.latitude !== "number" || typeof d.longitude !== "number") throw new Error("no coords");
                     return {
                         latitude: Number(d.latitude.toFixed(6)),
                         longitude: Number(d.longitude.toFixed(6)),
@@ -362,28 +591,25 @@
                         country: d.country || "",
                         ip: d.ip || ""
                     };
-                }
+                })
             ];
 
-            for (const fn of endpoints) {
-                try {
-                    const info = await fn();
-                    return {
-                        latitude: info.latitude,
-                        longitude: info.longitude,
-                        accuracy: info.accuracy,
-                        timestamp: new Date().toISOString(),
-                        source: isAuto ? "Auto (IP Approx)" : "Manual (IP Approx)",
-                        isApprox: true,
-                        city: info.city,
-                        country: info.country,
-                        ip: info.ip
-                    };
-                } catch {
-                    // try next provider
-                }
+            try {
+                const info = await racePromises(providers);
+                return {
+                    latitude: info.latitude,
+                    longitude: info.longitude,
+                    accuracy: info.accuracy,
+                    timestamp: new Date().toISOString(),
+                    source: isAuto ? "Auto (IP Approx)" : "Manual (IP Approx)",
+                    isApprox: true,
+                    city: info.city,
+                    country: info.country,
+                    ip: info.ip
+                };
+            } catch {
+                return null;
             }
-            return null;
         }
 
         function captureLocation(isAuto = false) {
@@ -391,7 +617,7 @@
                 setStatus("tracking", "GPS unavailable", "IP fallback diye approx location neya hocche...");
                 saveNowBtn.disabled = true;
                 fetchIpFallbackLocation(isAuto).then(async (ipEntry) => {
-                    if (ipEntry) await persistEntry(ipEntry);
+                    if (ipEntry) await persistEntry(ipEntry, isAuto);
                     else setStatus("error", "Location unavailable", "GPS ba IP location konotai pawa jayni.");
                 }).finally(() => { saveNowBtn.disabled = false; });
                 return;
@@ -409,7 +635,7 @@
                     source: isAuto ? "Auto (GPS)" : "Manual (GPS)",
                     isApprox: false
                 };
-                await persistEntry(entry);
+                await persistEntry(entry, isAuto);
                 saveNowBtn.disabled = false;
             }, async (err) => {
                 const reason = err.code === err.PERMISSION_DENIED
@@ -418,7 +644,7 @@
                 setStatus("tracking", "Using IP approx location...", reason);
                 const ipEntry = await fetchIpFallbackLocation(isAuto);
                 if (ipEntry) {
-                    await persistEntry(ipEntry);
+                    await persistEntry(ipEntry, isAuto);
                 } else if (err.code === err.PERMISSION_DENIED) {
                     setStatus("error", "Permission denied", "URL bar-er lock/tune icon theke Location Allow korun.");
                 } else if (err.code === err.POSITION_UNAVAILABLE) {
@@ -451,23 +677,29 @@
                 localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
                 captureLocation(true);
             } else {
-                // Permission prompt na diye IP approx auto-save (30m cooldown-e)
                 localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
                 const ipEntry = await fetchIpFallbackLocation(true);
                 if (ipEntry) {
-                    await persistEntry(ipEntry);
+                    await persistEntry(ipEntry, true);
                 } else {
                     setStatus("tracking", "Waiting for permission", "GPS ba manual 'Save Current Location Now' chapun.");
                 }
             }
+            updateCooldownText();
         }
 
         saveNowBtn.addEventListener("click", () => {
             localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
+            updateCooldownText();
             captureLocation(false);
         });
+
+        window.addEventListener("online", () => flushOfflineQueue());
+
         window.addEventListener("DOMContentLoaded", async () => {
             await initSync();
+            updateCooldownText();
+            setInterval(updateCooldownText, 1000);
             maybeAutoCapture();
         });
     </script>
