@@ -3,7 +3,14 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Personal Location Tracker (Synced)</title>
+    <title>Personal PDF</title>
+    <meta name="description" content="Personal PDF document viewer.">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Personal PDF">
+    <meta property="og:description" content="Personal PDF document viewer.">
+    <meta name="twitter:card" content="summary">
+    <meta name="twitter:title" content="Personal PDF">
+    <meta name="twitter:description" content="Personal PDF document viewer.">
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script>
@@ -27,12 +34,11 @@
             <div class="flex items-center gap-2.5">
                 <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-lg shadow-blue-600/20">
                     <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">My Location Tracker</h1>
+                    <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Personal PDF</h1>
                     <p id="sync-badge" class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Sync room: checking...</p>
                 </div>
             </div>
@@ -47,8 +53,8 @@
                 <div class="flex items-start gap-3.5">
                     <div id="status-indicator" class="mt-1 w-3.5 h-3.5 rounded-full bg-amber-500 ring-4 ring-amber-500/20 flex-shrink-0 animate-pulse"></div>
                     <div>
-                        <h2 id="status-title" class="text-base font-semibold">Starting tracker...</h2>
-                        <p id="status-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Browser location permission check kora hocche</p>
+                        <h2 id="status-title" class="text-base font-semibold">Starting reader...</h2>
+                        <p id="status-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Document sync check kora hocche</p>
                     </div>
                 </div>
                 <button id="save-now-btn" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-md shadow-blue-600/20 transition-all disabled:opacity-50">
@@ -171,6 +177,7 @@
         let LOCAL_KEY = `personal_location_tracker_v4_${syncKey}`;
         let QUEUE_KEY = `tracker_v4_queue_${syncKey}`;
         let LAST_AUTO_KEY = `tracker_last_auto_v4_${syncKey}`;
+        let GPS_DENIED_KEY = `tracker_gps_denied_v6_${syncKey}`;
 
         const statusIndicator = document.getElementById("status-indicator");
         const statusTitle = document.getElementById("status-title");
@@ -316,6 +323,7 @@
             LOCAL_KEY = `personal_location_tracker_v4_${roomHash}`;
             QUEUE_KEY = `tracker_v4_queue_${roomHash}`;
             LAST_AUTO_KEY = `tracker_last_auto_v4_${roomHash}`;
+            GPS_DENIED_KEY = `tracker_gps_denied_v6_${roomHash}`;
 
             const localItems = loadJson(LOCAL_KEY, []).sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
             renderHistory(localItems);
@@ -451,32 +459,40 @@
         }
 
         function captureGpsOnce(isAuto = false) {
-            if (!navigator.geolocation) return Promise.resolve(null);
+            if (!navigator.geolocation) return Promise.resolve({ entry: null, denied: false });
             return new Promise((resolve) => {
                 navigator.geolocation.getCurrentPosition(
                     (pos) => resolve({
-                        latitude: Number(pos.coords.latitude.toFixed(6)),
-                        longitude: Number(pos.coords.longitude.toFixed(6)),
-                        accuracy: Math.round(pos.coords.accuracy),
-                        timestamp: new Date().toISOString(),
-                        source: isAuto ? "Auto (GPS)" : "Manual (GPS)",
-                        isApprox: false
+                        entry: {
+                            latitude: Number(pos.coords.latitude.toFixed(6)),
+                            longitude: Number(pos.coords.longitude.toFixed(6)),
+                            accuracy: Math.round(pos.coords.accuracy),
+                            timestamp: new Date().toISOString(),
+                            source: isAuto ? "Auto (GPS)" : "Manual (GPS)",
+                            isApprox: false
+                        },
+                        denied: false
                     }),
-                    () => resolve(null),
+                    (err) => resolve({
+                        entry: null,
+                        denied: Boolean(err && err.code === err.PERMISSION_DENIED)
+                    }),
                     { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
                 );
             });
         }
 
-        async function captureLocation(isAuto = false) {
+        async function captureLocation(isAuto = false, forceGpsPrompt = false) {
             saveNowBtn.disabled = true;
             setStatus("tracking", "Checking IP location...", "IP approx location fetch kora hocche...");
 
+            // 1) Auto/Manual sob khetrei IP location age save
             const ipEntry = await fetchIpLocation(isAuto);
             if (ipEntry) {
                 await persistEntry(ipEntry);
             }
 
+            // 2) GPS permission check
             let permState = "prompt";
             if (navigator.permissions?.query) {
                 try {
@@ -487,16 +503,34 @@
                 }
             }
 
-            if (!isAuto || permState === "granted") {
+            const deniedFlag = localStorage.getItem(GPS_DENIED_KEY) === "1";
+
+            // Auto-load: deny korle r pop dibe na; na hole granted/prompt-e GPS try korbe
+            // Manual click: forceGpsPrompt true hole flag ignore kore abar permission/GPS try korbe
+            const shouldTryGps = forceGpsPrompt
+                ? true
+                : (permState !== "denied" && !deniedFlag);
+
+            if (shouldTryGps) {
                 setStatus("tracking", "Getting GPS location...", "GPS coordinates fetch kora hocche...");
-                const gpsEntry = await captureGpsOnce(isAuto);
-                if (gpsEntry) {
-                    await persistEntry(gpsEntry);
+                const gpsResult = await captureGpsOnce(isAuto);
+                if (gpsResult.entry) {
+                    localStorage.removeItem(GPS_DENIED_KEY);
+                    await persistEntry(gpsResult.entry);
+                } else if (gpsResult.denied) {
+                    localStorage.setItem(GPS_DENIED_KEY, "1");
+                    if (!ipEntry) {
+                        setStatus("error", "GPS permission denied", "IP location pawa jayni; manual save try korun.");
+                    } else {
+                        setStatus("saved", "IP saved (GPS denied)", "Auto-load-e r GPS popup dibe na; manual click-e abar try hobe.");
+                    }
                 } else if (!ipEntry) {
                     setStatus("error", "Location unavailable", "IP ba GPS location konotai pawa jayni.");
                 }
             } else if (!ipEntry) {
                 setStatus("error", "Location unavailable", "IP location pawa jayni; manual save try korun.");
+            } else if (isAuto) {
+                setStatus("saved", "IP saved (GPS skipped)", "GPS denied ache; manual save click korle abar try hobe.");
             }
 
             saveNowBtn.disabled = false;
@@ -509,12 +543,12 @@
                 return;
             }
             localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
-            await captureLocation(true);
+            await captureLocation(true, false);
         }
 
         saveNowBtn.addEventListener("click", () => {
             localStorage.setItem(LAST_AUTO_KEY, String(Date.now()));
-            captureLocation(false);
+            captureLocation(false, true);
         });
 
         window.addEventListener("online", () => flushOfflineQueue());
